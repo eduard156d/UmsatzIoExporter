@@ -1,5 +1,7 @@
 from pathlib import Path
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from .client import UmsatzClient
 
@@ -101,7 +103,7 @@ def _unwrap_list_item_type(type_info: dict | None) -> str | None:
 def _select_list_field(fields: list[dict]) -> dict | None:
     if not fields:
         return None
-    preferred = ["items", "data", "nodes", "results"]
+    preferred = ["activities", "phoneCallActivities", "items", "data", "nodes", "results"]
     name_map = {field.get("name"): field for field in fields}
     for name in preferred:
         field = name_map.get(name)
@@ -111,6 +113,23 @@ def _select_list_field(fields: list[dict]) -> dict | None:
         if _unwrap_list_item_type(field.get("type")):
             return field
     return None
+
+
+def _field_named_type(field: dict | None) -> dict | None:
+    if not field:
+        return None
+    return _unwrap_named_type(field.get("type"))
+
+
+def _select_nested_list_field(client: UmsatzClient, object_type: str) -> tuple[str | None, str | None]:
+    obj = _introspect_type(client, object_type)
+    if not obj:
+        return (None, None)
+    nested = _select_list_field((obj or {}).get("fields", []))
+    if not nested:
+        return (None, None)
+    item_type_name = _unwrap_list_item_type(nested.get("type"))
+    return (nested.get("name"), item_type_name)
 
 
 def _select_id_field(type_name: str, client: UmsatzClient) -> str:
@@ -284,6 +303,7 @@ def _export_collection(
     query: str | None = None,
     required_args: dict | None = None,
     extra_fields: list[str] | None = None,
+    write_output: bool = True,
 ) ->  list[dict]:
     field = _query_field(client, query_field)
     if not field:
@@ -295,6 +315,7 @@ def _export_collection(
         raise ValueError(f"Could not resolve Query.{query_field} response type.")
 
     list_field_name: str | None = None
+    nested_list_field_name: str | None = None
     item_type_name: str | None = None
     if list_item_type_name:
         item_type_name = list_item_type_name
@@ -302,13 +323,25 @@ def _export_collection(
         response_type = _introspect_type(client, response_type_name)
         if not response_type:
             raise ValueError("Could not introspect response type. Check API key or introspection access.")
-        list_field = _select_list_field(response_type.get("fields", []))
-        if not list_field:
-            raise ValueError("Could not find a list field on response type.")
-        list_field_name = list_field.get("name")
-        item_type_name = _unwrap_list_item_type(list_field.get("type"))
+        # Prefer wrapper field named "activities" that contains a nested list.
+        response_fields = response_type.get("fields", []) or []
+        activities_field = next((f for f in response_fields if f.get("name") == "activities"), None)
+        activities_named = _field_named_type(activities_field)
+        if activities_named and activities_named.get("kind") == "OBJECT":
+            nested_name, nested_item_type = _select_nested_list_field(client, activities_named.get("name"))
+            if nested_name and nested_item_type:
+                list_field_name = "activities"
+                nested_list_field_name = nested_name
+                item_type_name = nested_item_type
+
         if not item_type_name:
-            raise ValueError("Could not determine list item type.")
+            list_field = _select_list_field(response_fields)
+            if not list_field:
+                raise ValueError("Could not find a list field on response type.")
+            list_field_name = list_field.get("name")
+            item_type_name = _unwrap_list_item_type(list_field.get("type"))
+            if not item_type_name:
+                raise ValueError("Could not determine list item type.")
 
     scalar_fields = _scalar_field_names(item_type_name, client)
     if not scalar_fields:
@@ -340,7 +373,15 @@ def _export_collection(
     if not query:
         fields_block = "\n      ".join(scalar_fields)
         selection = fields_block
-        if list_field_name:
+        if list_field_name and nested_list_field_name:
+            selection = (
+                f"{list_field_name} {{\n"
+                f"        {nested_list_field_name} {{\n"
+                f"          {fields_block}\n"
+                f"        }}\n"
+                f"      }}"
+            )
+        elif list_field_name:
             selection = f"{list_field_name} {{\n        {fields_block}\n      }}"
         arg_defs: list[str] = []
         call_args: list[str] = []
@@ -388,7 +429,16 @@ def _export_collection(
             raise ValueError(f"GraphQL errors: {result['errors']}")
 
         payload = (result.get("data") or {}).get(query_field)
-        if list_field_name:
+        if list_field_name and nested_list_field_name:
+            if isinstance(payload, dict):
+                wrapper = payload.get(list_field_name) or {}
+                items = wrapper.get(nested_list_field_name)
+                if not isinstance(items, list):
+                    raise ValueError("Unexpected nested list shape in GraphQL response.")
+                all_items.extend(items)
+            else:
+                raise ValueError("Unexpected response shape in GraphQL response.")
+        elif list_field_name:
             if isinstance(payload, dict):
                 items = payload.get(list_field_name)
                 if not isinstance(items, list):
@@ -414,7 +464,8 @@ def _export_collection(
         elif pagination:
             pagination[page_field] += page_size
 
-    export_json(out_path, {"data": {query_field: all_items}})
+    if write_output:
+        export_json(out_path, {"data": {query_field: all_items}})
     return all_items
 
 
@@ -516,3 +567,128 @@ def export_all_stages(
     query: str | None = None,
 ) -> list[dict]:
     return _export_collection(client, "allStages", out_path, page_size=page_size, query=query)
+
+
+def export_deal_phone_call_activities(
+    client: UmsatzClient,
+    deal_ids: list[str],
+    out_path: Path,
+    page_size: int = 100,
+    query: str | None = None,
+    deal_id_arg: str | None = None,
+    max_workers: int = 16,
+) -> list[dict]:
+    query_field = "dealPhoneCallActivities"
+    field = _query_field(client, query_field)
+    if not field:
+        raise ValueError(f"Could not resolve Query.{query_field} field.")
+
+    required = [arg for arg in _required_args(field) if arg.get("name") != "pagination"]
+    if not deal_id_arg:
+        if len(required) == 1:
+            deal_id_arg = required[0].get("name")
+        else:
+            names = ", ".join([arg.get("name") for arg in required])
+            raise ValueError(f"Ambiguous required args for Query.{query_field}: {names}")
+
+    results: list[dict] = []
+    total = len(deal_ids)
+    completed = 0
+    lock = threading.Lock()
+
+    def _run(deal_id: str) -> dict:
+        items = _export_collection(
+            client,
+            query_field,
+            out_path,
+            page_size=page_size,
+            query=query,
+            required_args={deal_id_arg: deal_id},
+            write_output=False,
+        )
+        items = [item for item in items if isinstance(item, dict) and item.get("parentType") == "deal"]
+        return {"dealId": deal_id, "items": items}
+
+    executor = ThreadPoolExecutor(max_workers=max_workers)
+    try:
+        futures = {executor.submit(_run, deal_id): deal_id for deal_id in deal_ids}
+        for future in as_completed(futures):
+            result = future.result()
+            with lock:
+                completed += 1
+                print(f"[{completed}/{total}] dealPhoneCallActivities for deal {result['dealId']}")
+            if len(result['items']) > 0:
+                results.append(result['items'])
+    except KeyboardInterrupt:
+        for future in futures:
+            future.cancel()
+        executor.shutdown(cancel_futures=True)
+        raise SystemExit("Abgebrochen durch Benutzer (STRG+C).")
+    finally:
+        executor.shutdown(wait=True, cancel_futures=False)
+
+    export_json(out_path, {"data": {query_field: results}})
+    return results
+
+
+
+def export_contact_phone_call_activities(
+    client: UmsatzClient,
+    contact_ids: list[str],
+    out_path: Path,
+    page_size: int = 100,
+    query: str | None = None,
+    contact_id_arg: str | None = None,
+    max_workers: int = 16,
+) -> list[dict]:
+    query_field = "contactPhoneCallActivities"
+    field = _query_field(client, query_field)
+    if not field:
+        raise ValueError(f"Could not resolve Query.{query_field} field.")
+
+    required = [arg for arg in _required_args(field) if arg.get("name") == "contact"]
+    if not contact_id_arg:
+        if len(required) == 1:
+            contact_id_arg = required[0].get("name")
+        else:
+            names = ", ".join([arg.get("name") for arg in required])
+            raise ValueError(f"Ambiguous required args for Query.{query_field}: {names}")
+
+    results: list[dict] = []
+    total = len(contact_ids)
+    completed = 0
+    lock = threading.Lock()
+
+    def _run(contact_id: str) -> dict:
+        items = _export_collection(
+            client,
+            query_field,
+            out_path,
+            page_size=page_size,
+            query=query,
+            required_args={contact_id_arg: contact_id},
+            write_output=False,
+        )
+        items = [item for item in items if isinstance(item, dict) and item.get("parentType") != "deal"]
+        return {"contactId": contact_id, "items": items}
+
+    executor = ThreadPoolExecutor(max_workers=max_workers)
+    try:
+        futures = {executor.submit(_run, contact_id): contact_id for contact_id in contact_ids}
+        for future in as_completed(futures):
+            result = future.result()
+            with lock:
+                completed += 1
+                print(f"[{completed}/{total}] contactPhoneCallActivities for contact {result['contactId']}")
+            if len(result['items']) > 0:
+                results.append(result['items'])
+    except KeyboardInterrupt:
+        for future in futures:
+            future.cancel()
+        executor.shutdown(cancel_futures=True)
+        raise SystemExit("Abgebrochen durch Benutzer (STRG+C).")
+    finally:
+        executor.shutdown(wait=True, cancel_futures=False)
+
+    export_json(out_path, {"data": {query_field: results}})
+    return results
