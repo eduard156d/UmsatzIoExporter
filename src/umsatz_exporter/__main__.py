@@ -11,6 +11,7 @@ from umsatz_exporter.export import (
     export_accounts,
     export_all_stages,
     export_contacts,
+    export_phone_call_activity_types,
     export_deal_phone_call_activities,
     export_deal_email_activities,
     export_deal_notes,
@@ -41,6 +42,7 @@ def main() -> None:
     export_all_stages(client, Path(settings.export_dir) / "all-stages.json")
     contacts = export_contacts(client, Path(settings.export_dir) / "contacts.json")
     export_accounts(client, Path(settings.export_dir) / "accounts.json")
+    export_phone_call_activity_types(client, Path(settings.export_dir) / "phone-call-activity-types.json")
     
 
     if deals is None:

@@ -630,6 +630,14 @@ def export_all_stages(
 ) -> list[dict]:
     return _export_collection(client, "allStages", out_path, page_size=page_size, query=query)
 
+def export_phone_call_activity_types(
+    client: UmsatzClient,
+    out_path: Path,
+    page_size: int = 100,
+    query: str | None = None,
+) -> list[dict]:
+    return _export_collection(client, "phoneCallActivityTypes", out_path, page_size=page_size, query=query)
+
 
 def export_deal_phone_call_activities(
     client: UmsatzClient,
