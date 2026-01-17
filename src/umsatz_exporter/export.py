@@ -638,7 +638,7 @@ def export_deal_phone_call_activities(
     page_size: int = 100,
     query: str | None = None,
     deal_id_arg: str | None = None,
-    max_workers: int = 4,
+    max_workers: int = 16,
 ) -> list[dict]:
     query_field = "dealPhoneCallActivities"
     field = _query_field(client, query_field)
@@ -871,7 +871,7 @@ def export_deal_email_activities(
     page_size: int = 100,
     query: str | None = None,
     deal_id_arg: str | None = None,
-    max_workers: int = 1,
+    max_workers: int = 16,
 ) -> list[dict]:
     query_field = "dealEmailActivities"
     field = _query_field(client, query_field)
@@ -1027,7 +1027,7 @@ def export_contact_phone_call_activities(
     page_size: int = 100,
     query: str | None = None,
     contact_id_arg: str | None = None,
-    max_workers: int = 4,
+    max_workers: int = 16,
 ) -> list[dict]:
     query_field = "contactPhoneCallActivities"
     field = _query_field(client, query_field)

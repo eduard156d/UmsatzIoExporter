@@ -35,13 +35,13 @@ def main() -> None:
     deals = None
     contacts = None
     '''Export all data collections'''
-    '''
+    
     deals = export_deals(client, Path(settings.export_dir) / "deals.json")
     export_pipelines(client, Path(settings.export_dir) / "pipelines.json")
     export_all_stages(client, Path(settings.export_dir) / "all-stages.json")
     contacts = export_contacts(client, Path(settings.export_dir) / "contacts.json")
     export_accounts(client, Path(settings.export_dir) / "accounts.json")
-    '''
+    
 
     if deals is None:
         deals_path = Path(settings.export_dir) / "deals.json"
@@ -55,10 +55,10 @@ def main() -> None:
 
     deal_ids = [d.get("id") or d.get("_id") for d in deals if isinstance(d, dict)]
     deal_ids = [deal_id for deal_id in deal_ids if deal_id]
-
-    deal_ids = ['b5b7b0d0-81df-4c04-b1f6-78c9807b45f8']
     # deal_ids = deal_ids[:500]
     # deal_ids = deal_ids[-100:]
+    # deal_ids = ['b5b7b0d0-81df-4c04-b1f6-78c9807b45f8']
+    
 
     export_deal_phone_call_activities(
         client,
@@ -92,7 +92,7 @@ def main() -> None:
     contact_ids = [contact_id for contact_id in contact_ids if contact_id]
     #contact_ids = contact_ids[:500]
     #contact_ids = contact_ids[-50:]
-    contact_ids = ['66aa3646-5ac4-4415-9422-802b8b029728']
+    # contact_ids = ['66aa3646-5ac4-4415-9422-802b8b029728']
 
     export_contact_phone_call_activities(
         client,
@@ -106,13 +106,14 @@ def main() -> None:
         contact_ids,
         Path(settings.export_dir) / "contact-email-activities.json",
     )
-    
+
+    # Export contact notes eigentlich nicht notwendig, da alle Notizen in deal notes enthalten sind
     export_contact_notes(
         client,
         contact_ids,
         Path(settings.export_dir) / "contact-notes.json",
     )
-
+    
 
 if __name__ == "__main__":
     main()

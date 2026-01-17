@@ -12,8 +12,8 @@ class UmsatzClient:
         self,
         query: str,
         variables: dict | None = None,
-        timeout: float = 5.0,
-        max_retries: int = 0,
+        timeout: float = 30.0,
+        max_retries: int = 3,
         retry_backoff: float = 1.5,
     ) -> dict:
         payload = {"query": query, "variables": variables or {}}
