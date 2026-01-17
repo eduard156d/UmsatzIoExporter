@@ -813,6 +813,7 @@ def export_contact_notes(
     total = len(contact_ids)
     completed = 0
     lock = threading.Lock()
+    contact_id_set = set(contact_ids)
 
     def _run(contact_id: str) -> dict:
         items = _export_collection(
@@ -829,6 +830,7 @@ def export_contact_notes(
             for item in items
             if isinstance(item, dict)
             and ("parentType" not in item or item.get("parentType") == "contact")
+            and item.get("parentId") in contact_id_set
         ]
         return {"contactId": contact_id, "items": items}
 
@@ -968,7 +970,8 @@ def export_deal_notes(
     total = len(deal_ids)
     completed = 0
     lock = threading.Lock()
-
+    deal_id_set = set(deal_ids)
+    
     def _run(deal_id: str) -> dict:
         items = _export_collection(
             client,
@@ -984,6 +987,7 @@ def export_deal_notes(
             for item in items
             if isinstance(item, dict)
             and ("parentType" not in item or item.get("parentType") == "deal")
+            and item.get("parentId") in deal_id_set
         ]
         return {"dealId": deal_id, "items": items}
 
