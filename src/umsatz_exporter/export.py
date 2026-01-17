@@ -527,7 +527,7 @@ def _export_collection(
             pagination[page_field] += page_size
 
     if write_output:
-        export_json(out_path, {"data": {query_field: all_items}})
+        export_json(out_path, {query_field: all_items})
     return all_items
 
 
@@ -705,7 +705,7 @@ def export_deal_phone_call_activities(
     finally:
         executor.shutdown(wait=True, cancel_futures=False)
 
-    export_json(out_path, {"data": {query_field: results}})
+    export_json(out_path, {query_field: results})
     return results
 
 
@@ -783,7 +783,7 @@ def export_contact_email_activities(
     finally:
         executor.shutdown(wait=True, cancel_futures=False)
 
-    export_json(out_path, {"data": {query_field: results}})
+    export_json(out_path, {query_field: results})
     return results
 
 
@@ -863,7 +863,7 @@ def export_contact_notes(
     finally:
         executor.shutdown(wait=True, cancel_futures=False)
 
-    export_json(out_path, {"data": {query_field: results}})
+    export_json(out_path, {query_field: results})
     return results
 
 def export_deal_email_activities(
@@ -940,7 +940,7 @@ def export_deal_email_activities(
     finally:
         executor.shutdown(wait=True, cancel_futures=False)
 
-    export_json(out_path, {"data": {query_field: results}})
+    export_json(out_path, {query_field: results})
     return results
 
 
@@ -1020,7 +1020,7 @@ def export_deal_notes(
     finally:
         executor.shutdown(wait=True, cancel_futures=False)
 
-    export_json(out_path, {"data": {query_field: results}})
+    export_json(out_path, {query_field: results})
     return results
 
 
@@ -1099,5 +1099,5 @@ def export_contact_phone_call_activities(
     finally:
         executor.shutdown(wait=True, cancel_futures=False)
 
-    export_json(out_path, {"data": {query_field: results}})
+    export_json(out_path, {query_field: results})
     return results

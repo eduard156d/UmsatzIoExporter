@@ -51,7 +51,7 @@ def main() -> None:
         with deals_path.open("r", encoding="utf-8") as f:
             deals_payload = json.load(f)
 
-        deals = (deals_payload.get("data") or {}).get("deals") or []
+        deals = deals_payload.get("deals") or []
 
     deal_ids = [d.get("id") or d.get("_id") for d in deals if isinstance(d, dict)]
     deal_ids = [deal_id for deal_id in deal_ids if deal_id]
@@ -86,7 +86,7 @@ def main() -> None:
         with contacts_path.open("r", encoding="utf-8") as f:
             contacts_payload = json.load(f)
 
-        contacts = (contacts_payload.get("data") or {}).get("contacts") or []
+        contacts = contacts_payload.get("contacts") or []
 
     contact_ids = [c.get("id") or c.get("_id") for c in contacts if isinstance(c, dict)]
     contact_ids = [contact_id for contact_id in contact_ids if contact_id]
