@@ -13,6 +13,8 @@ from umsatz_exporter.export import (
     export_contacts,
     export_deal_phone_call_activities,
     export_contact_phone_call_activities,
+    export_deal_email_activities,
+    export_deal_notes,
     export_deals,
     export_pipelines,
 )
@@ -51,11 +53,10 @@ def main() -> None:
 
     deal_ids = [d.get("id") or d.get("_id") for d in deals if isinstance(d, dict)]
     deal_ids = [deal_id for deal_id in deal_ids if deal_id]
-    deal_ids = deal_ids[:500]
-    deal_ids = deal_ids[-50:]
 
-    # 8fefb677-a7db-4f40-b9c1-1f11cc0fa976
-    deal_ids = ['c568cc95-f5eb-44ca-9f07-1e59598b6ade']
+    deal_ids = ['b5b7b0d0-81df-4c04-b1f6-78c9807b45f8']
+    # deal_ids = deal_ids[:500]
+    # deal_ids = deal_ids[-100:]
 
     export_deal_phone_call_activities(
         client,
@@ -63,8 +64,17 @@ def main() -> None:
         Path(settings.export_dir) / "deal-phone-call-activities.json",
     )
     
+    export_deal_email_activities(
+        client,
+        deal_ids,
+        Path(settings.export_dir) / "deal-email-activities.json",
+    )
 
-
+    export_deal_notes(
+        client,
+        deal_ids,
+        Path(settings.export_dir) / "deal-notes.json",
+    )
 
     if contacts is None:
         contacts_path = Path(settings.export_dir) / "contacts.json"
@@ -80,6 +90,7 @@ def main() -> None:
     contact_ids = [contact_id for contact_id in contact_ids if contact_id]
     #contact_ids = contact_ids[:500]
     #contact_ids = contact_ids[-50:]
+    contact_ids = ['66aa3646-5ac4-4415-9422-802b8b029728']
 
     export_contact_phone_call_activities(
         client,
