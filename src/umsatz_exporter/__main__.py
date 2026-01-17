@@ -12,9 +12,11 @@ from umsatz_exporter.export import (
     export_all_stages,
     export_contacts,
     export_deal_phone_call_activities,
-    export_contact_phone_call_activities,
     export_deal_email_activities,
     export_deal_notes,
+    export_contact_phone_call_activities,
+    export_contact_email_activities,
+    export_contact_notes,
     export_deals,
     export_pipelines,
 )
@@ -96,6 +98,19 @@ def main() -> None:
         client,
         contact_ids,
         Path(settings.export_dir) / "contact-phone-call-activities.json",
+    )
+
+
+    export_contact_email_activities(
+        client,
+        contact_ids,
+        Path(settings.export_dir) / "contact-email-activities.json",
+    )
+    
+    export_contact_notes(
+        client,
+        contact_ids,
+        Path(settings.export_dir) / "contact-notes.json",
     )
 
 

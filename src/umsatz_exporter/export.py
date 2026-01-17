@@ -709,6 +709,161 @@ def export_deal_phone_call_activities(
     return results
 
 
+def export_contact_email_activities(
+    client: UmsatzClient,
+    contact_ids: list[str],
+    out_path: Path,
+    page_size: int = 100,
+    query: str | None = None,
+    contact_id_arg: str | None = None,
+    max_workers: int = 16,
+) -> list[dict]:
+    query_field = "contactEmailActivities"
+    field = _query_field(client, query_field)
+    if not field:
+        raise ValueError(f"Could not resolve Query.{query_field} field.")
+
+    required = [arg for arg in _required_args(field) if arg.get("name") != "pagination"]
+    if not contact_id_arg:
+        if len(required) == 1:
+            contact_id_arg = required[0].get("name")
+        else:
+            names = ", ".join([arg.get("name") for arg in required])
+            raise ValueError(f"Ambiguous required args for Query.{query_field}: {names}")
+
+    results: list[dict] = []
+    total = len(contact_ids)
+    completed = 0
+    lock = threading.Lock()
+
+    def _run(contact_id: str) -> dict:
+        items = _export_collection(
+            client,
+            query_field,
+            out_path,
+            page_size=page_size,
+            query=query,
+            required_args={contact_id_arg: contact_id},
+            write_output=False,
+        )
+        items = [
+            item
+            for item in items
+            if isinstance(item, dict)
+            and ("parentType" not in item or item.get("parentType") == "contact")
+        ]
+        return {"contactId": contact_id, "items": items}
+
+    executor = ThreadPoolExecutor(max_workers=max_workers)
+    error_log = out_path.parent / "error.log"
+    try:
+        futures = {executor.submit(_run, contact_id): contact_id for contact_id in contact_ids}
+        for future in as_completed(futures):
+            try:
+                result = future.result()
+            except ValueError as exc:
+                with lock:
+                    completed += 1
+                    print(f"[{completed}/{total}] contactEmailActivities failed: {exc}")
+                    timestamp = datetime.now(timezone.utc).isoformat()
+                    error_log.parent.mkdir(parents=True, exist_ok=True)
+                    with error_log.open("a", encoding="utf-8") as f:
+                        f.write(f"{timestamp}\tcontactEmailActivities\t{futures[future]}\t{exc}\n")
+                continue
+            with lock:
+                completed += 1
+                print(f"[{completed}/{total}] contactEmailActivities for contact {result['contactId']}")
+            if len(result["items"]) > 0:
+                results.append(result['items'])
+    except KeyboardInterrupt:
+        for future in futures:
+            future.cancel()
+        executor.shutdown(cancel_futures=True)
+        raise SystemExit("Abgebrochen durch Benutzer (STRG+C).")
+    finally:
+        executor.shutdown(wait=True, cancel_futures=False)
+
+    export_json(out_path, {"data": {query_field: results}})
+    return results
+
+
+def export_contact_notes(
+    client: UmsatzClient,
+    contact_ids: list[str],
+    out_path: Path,
+    page_size: int = 100,
+    query: str | None = None,
+    contact_id_arg: str | None = None,
+    max_workers: int = 16,
+) -> list[dict]:
+    query_field = "contactNotes"
+    field = _query_field(client, query_field)
+    if not field:
+        raise ValueError(f"Could not resolve Query.{query_field} field.")
+
+    required = [arg for arg in _required_args(field) if arg.get("name") != "pagination"]
+    if not contact_id_arg:
+        if len(required) == 1:
+            contact_id_arg = required[0].get("name")
+        else:
+            names = ", ".join([arg.get("name") for arg in required])
+            raise ValueError(f"Ambiguous required args for Query.{query_field}: {names}")
+
+    results: list[dict] = []
+    total = len(contact_ids)
+    completed = 0
+    lock = threading.Lock()
+
+    def _run(contact_id: str) -> dict:
+        items = _export_collection(
+            client,
+            query_field,
+            out_path,
+            page_size=page_size,
+            query=query,
+            required_args={contact_id_arg: contact_id},
+            write_output=False,
+        )
+        items = [
+            item
+            for item in items
+            if isinstance(item, dict)
+            and ("parentType" not in item or item.get("parentType") == "contact")
+        ]
+        return {"contactId": contact_id, "items": items}
+
+    executor = ThreadPoolExecutor(max_workers=max_workers)
+    error_log = out_path.parent / "error.log"
+    try:
+        futures = {executor.submit(_run, contact_id): contact_id for contact_id in contact_ids}
+        for future in as_completed(futures):
+            try:
+                result = future.result()
+            except ValueError as exc:
+                with lock:
+                    completed += 1
+                    print(f"[{completed}/{total}] contactNotes failed: {exc}")
+                    timestamp = datetime.now(timezone.utc).isoformat()
+                    error_log.parent.mkdir(parents=True, exist_ok=True)
+                    with error_log.open("a", encoding="utf-8") as f:
+                        f.write(f"{timestamp}\tcontactNotes\t{futures[future]}\t{exc}\n")
+                continue
+            with lock:
+                completed += 1
+                print(f"[{completed}/{total}] contactNotes for contact {result['contactId']}")
+            if len(result["items"]) > 0:
+                results.append(result['items'])
+    except KeyboardInterrupt:
+        for future in futures:
+            future.cancel()
+        executor.shutdown(cancel_futures=True)
+        raise SystemExit("Abgebrochen durch Benutzer (STRG+C).")
+    finally:
+        executor.shutdown(wait=True, cancel_futures=False)
+
+    export_json(out_path, {"data": {query_field: results}})
+    return results
+
 def export_deal_email_activities(
     client: UmsatzClient,
     deal_ids: list[str],
