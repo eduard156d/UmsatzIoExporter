@@ -1,0 +1,12 @@
+README.md
+pyproject.toml
+src/umsatz_exporter/__init__.py
+src/umsatz_exporter/__main__.py
+src/umsatz_exporter/client.py
+src/umsatz_exporter/config.py
+src/umsatz_exporter/export.py
+src/umsatz_exporter.egg-info/PKG-INFO
+src/umsatz_exporter.egg-info/SOURCES.txt
+src/umsatz_exporter.egg-info/dependency_links.txt
+src/umsatz_exporter.egg-info/top_level.txt
+tests/test_placeholder.py
